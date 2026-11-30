@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review a pull request at one of two depths. A light review is one direct pass reported in the terminal, with no sub-agents, screenshots or setup; it is the default for a re-review (a PR the user already reviewed that has new commits), for several PRs at once, and when asked for a quick, light or standard review. A full review uses a panel of three independent sub-agent reviewers, verifies their findings, and produces a standalone HTML report with a consolidated recommendation, GitHub permalinks and diff excerpts for every cited line, a map of where the change is, and screenshots of the running app when the UI changed. Either way, on approval, push a GitHub change request with inline comments on the chosen findings and a short review body, with no severity labels on anything posted. Language-agnostic, with a frontend lens that switches on automatically for React/TS diffs — OpenTeams conventions, accessibility, correct use of Nebari design components/utils/theme, no hard-coded colors or styling, no stray console logs, dead commented-out code and TODOs. Use when asked to "review pr <n>", "review this PR", "review this frontend PR", "review the frontend changes", "check this React/TS diff before merge", "give me a review report for this PR", "review the pending PRs", "re-review pr <n>", "review these again", "quick review of pr <n>", "full review of pr <n>", "/pr-review", or to gate a PR before merge.
+description: Review a pull request at one of two depths. A light review is one direct pass reported in the terminal, with no sub-agents, screenshots or setup; it is the default for every review, including a re-review (a PR the user already reviewed that has new commits) and several PRs at once. A full review, run only when the user asks for it (`--full`, or a full, deep or in-depth review, a report, or the panel), uses a panel of three independent sub-agent reviewers, verifies their findings, and produces a standalone HTML report with a consolidated recommendation, GitHub permalinks and diff excerpts for every cited line, a map of where the change is, and screenshots of the running app when the UI changed. Either way, on approval, push a GitHub change request with inline comments on the chosen findings and a short review body, with no severity labels on anything posted. Language-agnostic, with a frontend lens that switches on automatically for React/TS diffs — OpenTeams conventions, accessibility, correct use of Nebari design components/utils/theme, no hard-coded colors or styling, no stray console logs, dead commented-out code and TODOs. Use when asked to "review pr <n>", "review this PR", "review this frontend PR", "review the frontend changes", "check this React/TS diff before merge", "give me a review report for this PR", "review the pending PRs", "re-review pr <n>", "review these again", "quick review of pr <n>", "full review of pr <n>", "/pr-review", or to gate a PR before merge.
 user-invocable: true
 argument-hint: "[PR numbers | PR url | branch | (blank = working diff, or ask which PR)] [--light | --full] [--report] [--no-shots] [--out <dir>]"
 ---
@@ -11,19 +11,19 @@ A two-phase review loop at one of two depths. **Phase 1** reviews the PR: a **li
 
 ## Pick the depth first
 
-Decide before doing anything else, and say which one you are running in your first line, with how to get the other ("Light review, since you reviewed this before. Say `--full` for the panel and report.").
+Decide before doing anything else, and say which one you are running in your first line, with how to get the other ("Light review. Say `--full` for the panel and report.").
 
 | Depth | When | What it costs |
 | --- | --- | --- |
-| **Light** | `--light` (or the old `--quick`). The user asks for a quick, light, standard or normal review. A **re-review**: `pr-data.mjs` prints `re-review: yes`, or the user says "again", "re-review", "check the fixes". **More than one PR** in the request ("the pending PRs", "all open PRs"). | A few minutes. No sub-agents, no screenshots, nothing installed or started. |
-| **Full** | `--full`. The user asks for a full, deep or in-depth review, a report, or the panel. A first review of a single PR with no other signal. | Three sub-agents per PR, a worktree and a running app for screenshots, an HTML report. |
+| **Light** (the default) | Every review the user did not ask to be full: a first review, a **re-review** (`pr-data.mjs` prints `re-review: yes`, or the user says "again", "re-review", "check the fixes"), and **more than one PR** ("the pending PRs", "all open PRs"). `--light` and the old `--quick` say the same thing explicitly. | A few minutes. No sub-agents, no screenshots, nothing installed or started. |
+| **Full** | Only when asked: `--full`, or the user asks for a full, deep or in-depth review, the HTML report, the panel, or screenshots. | Three sub-agents per PR, a worktree and a running app for screenshots, an HTML report. |
 
 Rules that settle the unclear cases:
 
-- An explicit flag or wording from the user always wins, in either direction.
-- A project's own instructions or a saved memory about review depth win over the defaults in the table.
-- When signals disagree (a first review, but of five PRs), go light. A light review that turns out too shallow costs one more message. A full one that was not wanted costs many minutes, many tokens, and changes on the user's machine.
-- A full review of more than one PR needs the user to have asked for full in so many words. Do not start three reviewers per PR across a batch on a default.
+- Light is the default because the costs are lopsided. A light review that turns out too shallow costs one more message. A full one that was not wanted costs many minutes, many tokens, and changes on the user's machine.
+- Nothing about the PR makes a review full: not its size, not its risk, not that it is a first review. Only the user's words or `--full` do.
+- A project's own instructions or a saved memory can ask for full reviews in that project. Follow them.
+- A request for full that names several PRs runs the full review on each. Say how many reviewers that starts before launching.
 - A light review never upgrades itself. If the PR turns out to deserve the full treatment, say so in the report and let the user choose.
 
 **For a light review, read `references/light-review.md` and follow it instead of steps 3, 4 (the frontend checklist still applies to a first look), 5 and 7 below.** Step 1 (orient), step 2 (the frontend lens) and step 6 (verify) apply to both depths. Everything from step 3 on, as written, is the full review.
@@ -50,7 +50,7 @@ Pick the target from the argument:
   ```bash
   node <skill-dir>/scripts/pr-data.mjs <n>          # add --out <dir> if the user named one
   ```
-  It prints the title, author, size, checks, whether UI files changed, and whether the user has reviewed this PR before (`re-review: yes` means the default depth is light). For several PRs, run it once per PR. It writes `pr.json` and `pr.diff` to the out dir, `~/pr-reviews/<owner>-<repo>-pr-<n>/` by default, and fetches the PR head so `git show <headSha>:<path>` works without touching the user's checkout. Everything this review produces goes in that out dir, outside the repo, so nothing shows up in `git status`.
+  It prints the title, author, size, checks, whether UI files changed, and whether the user has reviewed this PR before (`re-review: yes` means the light review follows its re-review steps). For several PRs, run it once per PR. It writes `pr.json` and `pr.diff` to the out dir, `~/pr-reviews/<owner>-<repo>-pr-<n>/` by default, and fetches the PR head so `git show <headSha>:<path>` works without touching the user's checkout. Everything this review produces goes in that out dir, outside the repo, so nothing shows up in `git status`.
 
   `pr.json` is the source for the facts you will need all the way through: `headSha`, `baseSha`, `fromFork`, each file's `kind` (product, tests, generated, docs), `areas`, `uiChanged` and `uiFiles`, and `size.tier`. If a repo keeps generated code somewhere the script does not recognize, rerun with `--generated '<regex>'` so the size numbers are honest.
 - **Branch name** → `git diff <base>...<branch>` (base is usually `main`/`master` — check the repo). If the branch has an open PR (`gh pr list --head <branch>`), switch to the PR path.
