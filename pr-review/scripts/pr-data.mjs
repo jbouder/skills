@@ -8,6 +8,9 @@
 //
 // Writes <out>/pr.json and <out>/pr.diff, and fetches the PR head into the local
 // clone so `git show <headSha>:<path>` works. Needs an authenticated `gh`.
+// When the person running it has reviewed the PR before, pr.json's `history` holds
+// their last review, the commits since and the inline threads, and <out>/since.diff
+// holds what changed since that review.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -177,6 +180,52 @@ try {
   }
 }
 
+// ---- review history ------------------------------------------------------------
+// What a re-review needs: the last review the person running this left, the commits
+// pushed since, and every inline thread with its replies. A PR they have reviewed
+// before defaults to a light review (see references/light-review.md).
+const history = { viewer: null, lastReview: null, commitsSince: [], sinceDiffSaved: false, threads: [], isRereview: false };
+try {
+  history.viewer = gh(["api", "user", "--jq", ".login"]).trim();
+  const mine = gh([
+    "api", "--paginate", `repos/${owner}/${repo}/pulls/${view.number}/reviews?per_page=100`,
+    "--jq", ".[] | {author: .user.login, state, sha: .commit_id, at: .submitted_at, body}",
+  ]).split("\n").filter(Boolean).map((l) => JSON.parse(l))
+    .filter((r) => r.author === history.viewer && r.state !== "PENDING");
+  history.lastReview = mine.at(-1) ?? null;
+  history.isRereview = Boolean(history.lastReview);
+  const q = `query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){
+    reviewThreads(first:100){nodes{isResolved isOutdated path line originalLine
+      comments(first:50){nodes{author{login} body createdAt originalCommit{oid}}}}}}}}`;
+  const data = JSON.parse(gh(["api", "graphql", "-f", `query=${q}`, "-f", `owner=${owner}`, "-f", `repo=${repo}`, "-F", `n=${view.number}`]));
+  history.threads = data.data.repository.pullRequest.reviewThreads.nodes.map((t) => ({
+    path: t.path, line: t.line ?? t.originalLine, resolved: t.isResolved, outdated: t.isOutdated,
+    comments: t.comments.nodes.map((c) => ({ author: c.author?.login, at: c.createdAt, sha: c.originalCommit?.oid, body: c.body })),
+  }));
+  if (history.lastReview) {
+    const commits = view.commits ?? [];
+    const i = commits.findIndex((c) => c.oid === history.lastReview.sha);
+    // Not found means the branch was rebased or force-pushed since: fall back to dates.
+    history.rebasedSince = i < 0;
+    history.commitsSince = (i >= 0 ? commits.slice(i + 1) : commits.filter((c) => c.committedDate > history.lastReview.at))
+      .map((c) => ({ sha: c.oid, date: c.committedDate, subject: c.messageHeadline }));
+    if (i >= 0 && headLocal && history.commitsSince.length) {
+      try {
+        // A merge from the base branch drags the base's changes into since.diff. Mark those
+        // commits, so the reviewer reads `git show <sha>` (conflict resolutions only) for them.
+        const merges = new Set(run("git", ["rev-list", "--merges", `${history.lastReview.sha}..${view.headRefOid}`]).split("\n").filter(Boolean));
+        for (const c of history.commitsSince) if (merges.has(c.sha)) c.merge = true;
+      } catch { /* leave the commits unmarked */ }
+      try {
+        writeFileSync(join(outDir, "since.diff"), run("git", ["diff", `${history.lastReview.sha}..${view.headRefOid}`]));
+        history.sinceDiffSaved = true;
+      } catch { /* the reviewed commit is not local; the commit list still says what to read */ }
+    }
+  }
+} catch (e) {
+  console.error(`warning: could not read the review history (${String(e.message).split("\n")[0]}).`);
+}
+
 const pr = {
   owner, repo, number: view.number, title: view.title, body: view.body, url: view.url,
   repoUrl: `https://github.com/${owner}/${repo}`, repoDir,
@@ -190,7 +239,7 @@ const pr = {
   checks, totals, areas, files, diffAnchors,
   uiChanged: uiFiles.length > 0, uiFiles,
   size: { tier: large ? "large" : "standard", productLinesChanged: totals.changed.product, reviewFiles, largeLines, largeFiles },
-  diffSaved, headLocal,
+  diffSaved, headLocal, history,
 };
 writeFileSync(join(outDir, "pr.json"), JSON.stringify(pr, null, 2));
 
@@ -202,4 +251,10 @@ console.log(`added lines: product ${n(totals.added.product)}, tests ${n(totals.a
 console.log(`checks: ${checks.passed} passed, ${checks.failed} failed, ${checks.pending} pending, ${checks.skipped} skipped${checks.failing.length ? "  failing: " + checks.failing.join(", ") : ""}`);
 console.log(`size: ${pr.size.tier}  (${n(totals.changed.product)} product lines changed, ${reviewFiles} product and test files; large is over ${n(largeLines)} lines or ${largeFiles} files)`);
 console.log(`ui changed: ${pr.uiChanged ? `yes, ${uiFiles.length} files` : "no"}`);
+if (history.isRereview) {
+  const open = history.threads.filter((t) => !t.resolved).length;
+  console.log(`re-review: yes. ${history.viewer} last reviewed ${history.lastReview.sha.slice(0, 10)} (${history.lastReview.state.toLowerCase().replace(/_/g, " ")}); ${history.commitsSince.length} commits since${history.commitsSince.some((c) => c.merge) ? ` (${history.commitsSince.filter((c) => c.merge).length} of them merges)` : ""}${history.rebasedSince ? " (branch rebased since, matched by date)" : ""}; ${history.threads.length} threads, ${open} unresolved${history.sinceDiffSaved ? "; since.diff saved" : ""}`);
+} else {
+  console.log(`re-review: no${history.viewer ? `, ${history.viewer} has not reviewed this PR` : ""}`);
+}
 console.log(`out: ${outDir}`);

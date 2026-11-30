@@ -1,19 +1,39 @@
 ---
 name: pr-review
-description: Review a pull request in depth with a panel of three independent sub-agent reviewers, verify their findings, and produce a standalone HTML report with a consolidated recommendation, GitHub permalinks and diff excerpts for every cited line, a map of where the change is, and screenshots of the running app when the UI changed. Then, on approval, push a GitHub change request with inline comments on the chosen findings and a short review body, with no severity labels on anything posted. Language-agnostic, with a frontend lens that switches on automatically for React/TS diffs — OpenTeams conventions, accessibility, correct use of Nebari design components/utils/theme, no hard-coded colors or styling, no stray console logs, dead commented-out code and TODOs. Use when asked to "review pr <n>", "review this PR", "review this frontend PR", "review the frontend changes", "check this React/TS diff before merge", "give me a review report for this PR", "/pr-review", or to gate a PR before merge.
+description: Review a pull request at one of two depths. A light review is one direct pass reported in the terminal, with no sub-agents, screenshots or setup; it is the default for a re-review (a PR the user already reviewed that has new commits), for several PRs at once, and when asked for a quick, light or standard review. A full review uses a panel of three independent sub-agent reviewers, verifies their findings, and produces a standalone HTML report with a consolidated recommendation, GitHub permalinks and diff excerpts for every cited line, a map of where the change is, and screenshots of the running app when the UI changed. Either way, on approval, push a GitHub change request with inline comments on the chosen findings and a short review body, with no severity labels on anything posted. Language-agnostic, with a frontend lens that switches on automatically for React/TS diffs — OpenTeams conventions, accessibility, correct use of Nebari design components/utils/theme, no hard-coded colors or styling, no stray console logs, dead commented-out code and TODOs. Use when asked to "review pr <n>", "review this PR", "review this frontend PR", "review the frontend changes", "check this React/TS diff before merge", "give me a review report for this PR", "review the pending PRs", "re-review pr <n>", "review these again", "quick review of pr <n>", "full review of pr <n>", "/pr-review", or to gate a PR before merge.
 user-invocable: true
-argument-hint: "[PR number | PR url | branch | (blank = working diff, or ask which PR)] [--quick] [--no-shots] [--out <dir>]"
+argument-hint: "[PR numbers | PR url | branch | (blank = working diff, or ask which PR)] [--light | --full] [--report] [--no-shots] [--out <dir>]"
 ---
 
 # PR Review
 
-A two-phase review loop. **Phase 1** reviews the PR with three independent reviewers, verifies what they found, and writes a standalone HTML report that ends in one consolidated recommendation. **Phase 2** — only after the user says go — pushes a GitHub review with inline comments on the blockers.
+A two-phase review loop at one of two depths. **Phase 1** reviews the PR: a **light** review is one direct pass by you, reported in the terminal; a **full** review uses three independent reviewers, verifies what they found, and writes a standalone HTML report that ends in one consolidated recommendation. **Phase 2** — only after the user says go — pushes a GitHub review with inline comments on the blockers.
+
+## Pick the depth first
+
+Decide before doing anything else, and say which one you are running in your first line, with how to get the other ("Light review, since you reviewed this before. Say `--full` for the panel and report.").
+
+| Depth | When | What it costs |
+| --- | --- | --- |
+| **Light** | `--light` (or the old `--quick`). The user asks for a quick, light, standard or normal review. A **re-review**: `pr-data.mjs` prints `re-review: yes`, or the user says "again", "re-review", "check the fixes". **More than one PR** in the request ("the pending PRs", "all open PRs"). | A few minutes. No sub-agents, no screenshots, nothing installed or started. |
+| **Full** | `--full`. The user asks for a full, deep or in-depth review, a report, or the panel. A first review of a single PR with no other signal. | Three sub-agents per PR, a worktree and a running app for screenshots, an HTML report. |
+
+Rules that settle the unclear cases:
+
+- An explicit flag or wording from the user always wins, in either direction.
+- A project's own instructions or a saved memory about review depth win over the defaults in the table.
+- When signals disagree (a first review, but of five PRs), go light. A light review that turns out too shallow costs one more message. A full one that was not wanted costs many minutes, many tokens, and changes on the user's machine.
+- A full review of more than one PR needs the user to have asked for full in so many words. Do not start three reviewers per PR across a batch on a default.
+- A light review never upgrades itself. If the PR turns out to deserve the full treatment, say so in the report and let the user choose.
+
+**For a light review, read `references/light-review.md` and follow it instead of steps 3, 4 (the frontend checklist still applies to a first look), 5 and 7 below.** Step 1 (orient), step 2 (the frontend lens) and step 6 (verify) apply to both depths. Everything from step 3 on, as written, is the full review.
 
 The two phases are separate on purpose. Pushing a review is outward-facing and hard to retract: it notifies the author, it shows up in their queue, and a wrong finding published inline costs them real time. Never merge the phases, and never push in the same turn as the report unless the user's request explicitly asked for both up front.
 
 What ships with the skill:
 
-- `scripts/pr-data.mjs` gathers the PR's facts into `pr.json` and saves `pr.diff`.
+- `scripts/pr-data.mjs` gathers the PR's facts into `pr.json` and saves `pr.diff`. It also says whether this is a re-review, and then saves `since.diff`, what changed since the user's last review.
+- `references/light-review.md` is the whole light review: what it skips, the re-review steps, and the terminal report.
 - `scripts/screenshot.mjs` captures the running app.
 - `scripts/build-report.mjs` and `assets/report-template.html` build `report.html`.
 - `references/review-panel.md`, `references/screenshots.md`, `references/report.md`, `references/frontend-checklist.md` and `references/github-review-api.md`. Read each when its step says to.
@@ -30,7 +50,7 @@ Pick the target from the argument:
   ```bash
   node <skill-dir>/scripts/pr-data.mjs <n>          # add --out <dir> if the user named one
   ```
-  It prints the title, author, size, checks, and whether UI files changed. It writes `pr.json` and `pr.diff` to the out dir, `~/pr-reviews/<owner>-<repo>-pr-<n>/` by default, and fetches the PR head so `git show <headSha>:<path>` works without touching the user's checkout. Everything this review produces goes in that out dir, outside the repo, so nothing shows up in `git status`.
+  It prints the title, author, size, checks, whether UI files changed, and whether the user has reviewed this PR before (`re-review: yes` means the default depth is light). For several PRs, run it once per PR. It writes `pr.json` and `pr.diff` to the out dir, `~/pr-reviews/<owner>-<repo>-pr-<n>/` by default, and fetches the PR head so `git show <headSha>:<path>` works without touching the user's checkout. Everything this review produces goes in that out dir, outside the repo, so nothing shows up in `git status`.
 
   `pr.json` is the source for the facts you will need all the way through: `headSha`, `baseSha`, `fromFork`, each file's `kind` (product, tests, generated, docs), `areas`, `uiChanged` and `uiFiles`, and `size.tier`. If a repo keeps generated code somewhere the script does not recognize, rerun with `--generated '<regex>'` so the size numbers are honest.
 - **Branch name** → `git diff <base>...<branch>` (base is usually `main`/`master` — check the repo). If the branch has an open PR (`gh pr list --head <branch>`), switch to the PR path.
@@ -56,15 +76,17 @@ When it's on, confirm the project's actual conventions before reviewing — don'
 
 The canonical "what good looks like" lives in two skills — read them when a checklist item needs the full rule: **`frontend-conventions`** (structure, naming, TanStack Query vs Jotai, the quality gate) and **`nebari-ui`** (the `@nebari` registry, theme tokens, `cn()`, `render`-prop composition, motion tokens, managed `ui/*`). For deeper design/UX critique of a specific view, `impeccable` is the specialist.
 
-### 3. Start the reviewer panel
+### 3. Start the reviewer panel (full review only)
 
-Every PR review gets three independent reviewers, each with one lens: **correctness and behavior**, **security and data**, and **tests and contracts**. Read **`references/review-panel.md`** now. It has the brief to send, the format they return, and the rules for consolidating.
+Every full review gets three independent reviewers, each with one lens: **correctness and behavior**, **security and data**, and **tests and contracts**. Read **`references/review-panel.md`** now. It has the brief to send, the format they return, and the rules for consolidating.
 
 Launch all three in one message so they run in parallel, and don't duplicate their work while they run. Keep your own suspicions out of their briefs: a reviewer handed a hypothesis returns it confirmed, and the point of three reviewers is three independent reads.
 
 When `size.tier` is `large`, the diff is too big to read evenly. Tell each reviewer which areas hold the product code (from `areas` in `pr.json`) and to skip generated files, and plan to include a reading order in the report.
 
-**`--quick`**: skip the panel and do a single direct pass yourself (plus the frontend checklist if it applies). Set `"mode": "quick"` in the report, which then says it was a quick pass and blockers weren't reproduced.
+**`--light --report`**: a light review that still wants the HTML report. Do the single direct pass from `references/light-review.md`, then write `review.json` with `"mode": "quick"`, which makes the report say it was a quick pass and blockers weren't reproduced. Screenshots stay off, so set `screenshotsNote` to say a light review does not capture them.
+
+The reviewers' briefs let them make a scratch worktree and install dependencies to run tests. That is part of what the user accepts by asking for a full review. Tell them it will happen before you launch, and when the review ends, remove every worktree the reviewers left behind (`git worktree list`).
 
 ### 4. While they work: the frontend checklist
 
@@ -80,7 +102,9 @@ If the frontend lens is on, work **`references/frontend-checklist.md`** against 
 
 Frontend findings you raise here go through step 6 like the reviewers' do. In the report, leave `raisedBy` off them.
 
-### 5. While they work: screenshots of the running app
+### 5. While they work: screenshots of the running app (full review only)
+
+Starting a database or a container the user had stopped changes their machine. Before the first such command, say in one line what you are about to start, and when you finish put it back the way it was (stop what you started, remove the worktree).
 
 When `pr.json` says `uiChanged: true`, the report includes screenshots of the changed screens rendered from the PR's code. Read **`references/screenshots.md`** and follow it: a scratch worktree at the PR head, the cheapest way to run the UI (a mock mode if the project has one), `scripts/screenshot.mjs`, then look at every image before it goes in the report.
 
