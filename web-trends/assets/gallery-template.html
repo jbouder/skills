@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>__TITLE__</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: light-dark(#f3f1ec, #121211);
+    --raise: light-dark(#fbfaf7, #1a1a18);
+    --ink: light-dark(#141412, #eeece6);
+    --soft: light-dark(#5c5a54, #a3a097);
+    --rule: light-dark(#d5d1c7, #33322e);
+    --accent: light-dark(#d1330f, #ff7a52);
+    --accent-ink: light-dark(#ffffff, #121211);
+    --good: light-dark(#17663a, #6fd49a);
+    --warn: light-dark(#8a5a00, #e8b44c);
+    --sans: "Helvetica Neue", Helvetica, "Inter", "Segoe UI", system-ui, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --gutter: clamp(1rem, 3.2vw, 3rem);
+    --step: clamp(3rem, 7vw, 6.5rem);
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+  a:hover { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  button { font: inherit; color: inherit; }
+  .label { font: 500 0.72rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+  .skip { position: absolute; left: -999px; top: 0; background: var(--ink); color: var(--paper); padding: 0.6rem 1rem; z-index: 20; }
+  .skip:focus { left: 0; }
+
+  /* Bar */
+  .bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 1.25rem; padding: 0.7rem var(--gutter); background: color-mix(in srgb, var(--paper) 86%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--rule); }
+  .bar .mark { font: 700 0.8rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
+  @media (max-width: 520px) { .bar { gap: 0.75rem; } .bar nav { gap: 0.75rem; } .bar nav sup { display: none; } }
+  .bar nav { display: flex; gap: 1.1rem; margin-left: auto; }
+  .bar nav a { font: 500 0.75rem/1 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; color: var(--soft); }
+  .bar nav a:hover { color: var(--accent); }
+  .bar nav sup { font-size: 0.85em; margin-left: 0.2em; }
+  .theme { border: 1px solid var(--rule); background: none; border-radius: 99px; padding: 0.35rem 0.75rem; font: 500 0.72rem/1 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+  .theme:hover { border-color: var(--ink); }
+  .progress { position: fixed; inset: 0 0 auto 0; height: 2px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); z-index: 11; }
+  @supports (animation-timeline: scroll()) {
+    .progress { animation: grow linear both; animation-timeline: scroll(root); }
+    @keyframes grow { to { transform: scaleX(1); } }
+  }
+
+  /* Opening */
+  .open { padding: var(--step) var(--gutter) calc(var(--step) * 0.6); display: grid; gap: 2rem; grid-template-columns: repeat(12, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); }
+  .open .meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+  .open h1 { grid-column: 1 / -1; margin: 0; font-weight: 700; font-size: clamp(2.6rem, 9.2vw, 9.5rem); line-height: 0.9; letter-spacing: -0.045em; text-wrap: balance; }
+  .open .lede { grid-column: 1 / span 7; margin: 0; font-size: clamp(1.1rem, 1.7vw, 1.5rem); line-height: 1.35; letter-spacing: -0.01em; text-wrap: pretty; }
+  .open .counts { grid-column: 9 / -1; align-self: end; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 0; }
+  .open .counts div { border-top: 1px solid var(--ink); padding-top: 0.5rem; }
+  .open .counts dt { order: 2; }
+  .open .counts dd { margin: 0; font-weight: 700; font-size: clamp(1.8rem, 3.4vw, 3rem); line-height: 1; letter-spacing: -0.04em; }
+  @media (max-width: 860px) { .open .lede, .open .counts { grid-column: 1 / -1; } }
+
+  section { padding: calc(var(--step) * 0.7) var(--gutter); border-bottom: 1px solid var(--rule); }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 2.25rem; }
+  .head h2 { margin: 0; font-weight: 700; font-size: clamp(1.8rem, 4.2vw, 3.6rem); line-height: 0.95; letter-spacing: -0.04em; }
+  .head p { margin: 0; max-width: 46ch; color: var(--soft); font-size: 0.95rem; }
+
+  /* Trends */
+  .trends { list-style: none; margin: 0; padding: 0; counter-reset: t; }
+  .trends > li { counter-increment: t; display: grid; grid-template-columns: 4.5rem minmax(0, 5fr) minmax(0, 7fr); gap: 0.5rem 2rem; padding: 1.4rem 0; border-top: 1px solid var(--rule); }
+  .trends > li::before { content: counter(t, decimal-leading-zero); font: 500 0.8rem/1.6 var(--mono); color: var(--accent); }
+  .trends h3 { margin: 0; font-size: clamp(1.3rem, 2.3vw, 2rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; text-wrap: balance; }
+  .trends .body p { margin: 0 0 0.7rem; text-wrap: pretty; }
+  .trends .try { color: var(--soft); }
+  .trends .try b { color: var(--ink); font-weight: 600; }
+  @media (max-width: 860px) { .trends > li { grid-template-columns: 2.5rem minmax(0, 1fr); } .trends .body { grid-column: 2; } }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; min-width: 0; }
+  .chips li { max-width: 100%; min-width: 0; }
+  .chip { display: inline-block; font: 500 0.72rem/1.2 var(--mono); padding: 0.32rem 0.55rem; border: 1px solid var(--rule); border-radius: 99px; text-decoration: none; white-space: nowrap; background: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+  a.chip:hover, button.chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.hi { border-color: var(--ink); }
+  button.chip { cursor: pointer; }
+  button.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  /* Sites */
+  .filter { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin-bottom: 0.5rem; }
+  .filter .label { margin-right: 0.5rem; }
+  .site { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(1.25rem, 3vw, 3rem); padding: clamp(2rem, 4vw, 3.5rem) 0; border-top: 1px solid var(--rule); align-items: start; }
+  .site[hidden] { display: none; }
+  .site:nth-of-type(even) .view { order: 2; }
+  @media (max-width: 980px) { .site { grid-template-columns: minmax(0, 1fr); } .site:nth-of-type(even) .view { order: 0; } }
+  .view { position: sticky; top: 4.25rem; }
+  @media (max-width: 980px) { .view { position: static; } }
+  .frame { display: block; background: var(--raise); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; aspect-ratio: 16 / 10; }
+  .frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .frame.mobile { display: grid; place-items: center; padding: 1rem; }
+  .frame.mobile img { width: auto; height: 100%; object-fit: contain; border-radius: 14px; border: 1px solid var(--rule); }
+  .tabs { display: flex; gap: 0.35rem; margin-top: 0.6rem; align-items: center; flex-wrap: wrap; }
+  .tabs .swatches { margin-left: auto; display: flex; gap: 0; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
+  .tabs .swatches span { width: 1.25rem; height: 1.25rem; display: block; }
+  .site .num { font: 500 0.8rem/1 var(--mono); color: var(--accent); }
+  .site h3 { margin: 0.5rem 0 0.3rem; font-weight: 700; font-size: clamp(1.7rem, 3.3vw, 3rem); line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
+  .site h3 a { text-decoration: none; }
+  .site h3 a::after { content: " ↗"; font-weight: 400; color: var(--soft); font-size: 0.6em; vertical-align: 0.35em; }
+  .site .where { margin: 0 0 1.4rem; color: var(--soft); font-size: 0.9rem; overflow-wrap: anywhere; }
+  .notes { display: grid; gap: 1.1rem; margin: 0 0 1.5rem; }
+  .notes div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1rem; border-top: 1px solid var(--rule); padding-top: 0.75rem; }
+  .notes dt { padding-top: 0.2rem; }
+  .notes dd { margin: 0; text-wrap: pretty; }
+  .notes .steal dd { font-weight: 600; }
+  @container (max-width: 420px) { .notes div { grid-template-columns: 1fr; gap: 0.25rem; } }
+  .info { container-type: inline-size; }
+  .stack { display: grid; gap: 0.7rem; }
+  .stack .row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .stack .row .label { padding-top: 0.4rem; }
+  details { margin-top: 0.9rem; }
+  summary { cursor: pointer; font: 500 0.72rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+  summary:hover { color: var(--accent); }
+  details .stack { margin-top: 0.8rem; }
+  .facts { margin: 0.8rem 0 0; font: 400 0.75rem/1.6 var(--mono); color: var(--soft); }
+  .none { color: var(--soft); padding: 2rem 0; }
+
+  /* Tech */
+  .tech { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); gap: 0; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+  .tech article { padding: clamp(1rem, 2.5vw, 1.5rem); border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; }
+  .tech .top { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; }
+  .tech .kind { color: var(--accent); }
+  .tech h3 { margin: 0; font-weight: 700; font-size: 1.55rem; line-height: 1.05; letter-spacing: -0.03em; text-wrap: balance; }
+  .tech h3 a { text-decoration: none; }
+  .tech p { margin: 0; text-wrap: pretty; }
+  .tech .why { color: var(--soft); }
+  .tech .why b { color: var(--ink); font-weight: 600; }
+  .status { font: 500 0.72rem/1.3 var(--mono); padding: 0.3rem 0.55rem; border-radius: 4px; border: 1px solid currentColor; align-self: flex-start; }
+  .status.ready { color: var(--good); }
+  .status.partial { color: var(--warn); }
+  .status.early { color: var(--soft); }
+  pre { margin: 0; padding: 0.9rem 1rem; background: var(--raise); border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto; font: 400 0.8rem/1.55 var(--mono); tab-size: 2; }
+  .tech .foot { margin-top: auto; padding-top: 0.4rem; display: grid; gap: 0.6rem; }
+  .tech .links { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.88rem; }
+
+  footer { padding: 2.5rem var(--gutter) 4rem; color: var(--soft); font-size: 0.85rem; display: grid; gap: 0.6rem; max-width: 90ch; }
+  footer p { margin: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  @media print {
+    .bar, .progress, .filter, .tabs button { display: none; }
+    .view { position: static; }
+    .site, .tech article, .trends > li { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+<header class="bar">
+  <a class="mark" href="#top">Web Trends</a>
+  <nav aria-label="Sections" id="nav"></nav>
+  <button class="theme" id="theme" type="button">Theme</button>
+</header>
+<main id="main">
+  <div id="top"></div>
+  <div id="app"></div>
+</main>
+<footer id="footer"></footer>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById("data").textContent);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === false || v == null) continue;
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const k of kids.flat()) if (k != null && k !== false) n.append(k);
+    return n;
+  };
+  const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "#");
+  const ext = (u, text, cls) => el("a", { href: safeUrl(u), target: "_blank", rel: "noopener noreferrer", class: cls, text });
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+  const app = document.getElementById("app");
+  const siteById = new Map(data.sites.map((s) => [s.id, s]));
+  const siteChip = (id) => { const s = siteById.get(id); return s ? el("li", {}, el("a", { class: "chip", href: "#" + s.id, text: s.name })) : null; };
+
+  // Theme
+  const root = document.documentElement;
+  const themeBtn = document.getElementById("theme");
+  const order = ["auto", "light", "dark"];
+  const applyTheme = (t) => {
+    if (t === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", t);
+    themeBtn.textContent = t;
+    themeBtn.setAttribute("aria-label", "Color theme: " + t + ". Activate to change.");
+  };
+  let theme = "auto";
+  try { theme = localStorage.getItem("web-trends-theme") || "auto"; } catch {}
+  applyTheme(theme);
+  themeBtn.addEventListener("click", () => {
+    theme = order[(order.indexOf(theme) + 1) % order.length];
+    applyTheme(theme);
+    try { localStorage.setItem("web-trends-theme", theme); } catch {}
+  });
+
+  // Nav
+  const nav = document.getElementById("nav");
+  const navItem = (href, text, n) => el("a", { href }, text, n != null ? el("sup", { text: String(n) }) : null);
+  if (data.trends.length) nav.append(navItem("#trends", "Trends", data.trends.length));
+  nav.append(navItem("#sites", "Sites", data.sites.length));
+  if (data.tech.length) nav.append(navItem("#tech", "Tech", data.tech.length));
+
+  // Opening
+  app.append(
+    el("div", { class: "open" },
+      el("div", { class: "meta" },
+        el("span", { class: "label", text: data.dateLong }),
+        data.topic ? el("span", { class: "label", text: "Focus: " + data.topic }) : null,
+        el("span", { class: "label", text: `${data.stats.sitesConsidered} sites and ${data.stats.techConsidered} tech items considered` }),
+      ),
+      el("h1", { text: data.headline }),
+      el("p", { class: "lede", text: data.summary }),
+      el("dl", { class: "counts" },
+        el("div", {}, el("dd", { text: String(data.trends.length) }), el("dt", { class: "label", text: "Trends" })),
+        el("div", {}, el("dd", { text: String(data.sites.length) }), el("dt", { class: "label", text: "Sites" })),
+        el("div", {}, el("dd", { text: String(data.tech.length) }), el("dt", { class: "label", text: "Tech" })),
+      ),
+    ),
+  );
+
+  // Trends
+  if (data.trends.length) {
+    app.append(
+      el("section", { id: "trends", "aria-labelledby": "trends-h" },
+        el("div", { class: "head" }, el("h2", { id: "trends-h", text: "What is showing up" }), el("p", { text: "Patterns across this run's picks, with the sites that show each one." })),
+        el("ol", { class: "trends" }, data.trends.map((t) =>
+          el("li", {},
+            el("h3", { text: t.name }),
+            el("div", { class: "body" },
+              el("p", { text: t.what }),
+              t.try ? el("p", { class: "try" }, el("b", { text: "Try it: " }), t.try) : null,
+              el("ul", { class: "chips", "aria-label": "Sites showing this" }, (t.sites || []).map(siteChip)),
+            ),
+          ),
+        )),
+      ),
+    );
+  }
+
+  // Sites
+  const SHOTS = [["hero", "First screen"], ["scroll", "Scrolled"], ["deep", "Further down"], ["mobile", "Phone"]];
+  const stackRow = (label, items, hi = []) => items && items.length
+    ? el("div", { class: "row" }, el("span", { class: "label", text: label }), el("ul", { class: "chips" }, items.map((i) => el("li", {}, el("span", { class: "chip" + (hi.includes(i) ? " hi" : ""), text: i })))))
+    : null;
+
+  const siteCard = (s, i) => {
+    const img = el("img", { src: s.shots.hero, alt: `Screenshot of ${s.name}, first screen`, loading: i < 2 ? "eager" : "lazy", decoding: "async", width: 1440, height: 900 });
+    const frame = el("a", { class: "frame", href: safeUrl(s.url), target: "_blank", rel: "noopener noreferrer", "aria-label": `Open ${s.name} in a new tab` }, img);
+    const buttons = SHOTS.filter(([k]) => s.shots[k]).map(([k, label], j) =>
+      el("button", { class: "chip", type: "button", "aria-pressed": j === 0 ? "true" : "false", text: label, onclick: (e) => {
+        img.src = s.shots[k];
+        img.alt = `Screenshot of ${s.name}, ${label.toLowerCase()}`;
+        frame.classList.toggle("mobile", k === "mobile");
+        for (const b of e.currentTarget.parentElement.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === e.currentTarget));
+      } }));
+    const st = s.stack || {};
+    const madeWith = [...(st.builders || []), ...(st.frameworks || []), ...(st.hosting || [])];
+    const hi = s.highlights || [];
+    const sig = s.signals || {};
+    const facts = [
+      sig.screens ? `${sig.screens} screens tall` : null,
+      sig.horizontalScroll ? "scrolls sideways" : null,
+      sig.nativeScroll === false ? "takes over scrolling" : null,
+      sig.webglCanvases ? `${sig.webglCanvases} WebGL canvas${sig.webglCanvases > 1 ? "es" : ""}` : null,
+      sig.videos ? `${sig.videos} video${sig.videos > 1 ? "s" : ""}` : null,
+      sig.largestHeroTypePx ? `largest type on the first screen ${sig.largestHeroTypePx}px` : null,
+      sig.jsKb ? `${sig.jsKb} KB of JavaScript, ${sig.cssKb} KB of CSS (uncompressed)` : null,
+    ].filter(Boolean);
+
+    return el("article", { class: "site", id: s.id, "data-tags": (s.tags || []).join("|") },
+      el("div", { class: "view" },
+        frame,
+        el("div", { class: "tabs", role: "group", "aria-label": `Screenshots of ${s.name}` },
+          buttons.length > 1 ? buttons : null,
+          s.palette && s.palette.length ? el("span", { class: "swatches", role: "img", "aria-label": "Main colors: " + s.palette.join(", ") }, s.palette.map((c) => el("span", { style: `background:${/^#[0-9a-f]{6}$/i.test(c) ? c : "transparent"}`, title: c }))) : null,
+        ),
+      ),
+      el("div", { class: "info" },
+        el("span", { class: "num", text: String(i + 1).padStart(2, "0") + " / " + String(data.sites.length).padStart(2, "0") }),
+        el("h3", {}, ext(s.url, s.name)),
+        el("p", { class: "where" }, host(s.url), s.by ? " · " + s.by : "", s.sources && s.sources.length ? " · via " + s.sources.join(", ") : ""),
+        el("dl", { class: "notes" },
+          el("div", {}, el("dt", { class: "label", text: "Why it stands out" }), el("dd", { text: s.why })),
+          el("div", { class: "steal" }, el("dt", { class: "label", text: "Worth stealing" }), el("dd", { text: s.steal })),
+          el("div", {}, el("dt", { class: "label", text: "How it is built" }), el("dd", { text: s.built })),
+        ),
+        el("div", { class: "stack" },
+          stackRow("Key tech", hi, hi),
+          stackRow("Tags", s.tags),
+          s.fonts && s.fonts.length ? stackRow("Type", s.fonts) : null,
+        ),
+        el("details", {},
+          el("summary", { text: "Everything detected" }),
+          el("div", { class: "stack" },
+            stackRow("Made with", madeWith, hi),
+            stackRow("Libraries", st.libraries, hi),
+            stackRow("CSS", st.css, hi),
+            stackRow("Platform", st.platform, hi),
+          ),
+          facts.length ? el("p", { class: "facts", text: facts.join(" · ") }) : null,
+        ),
+      ),
+    );
+  };
+
+  const tagCounts = new Map();
+  for (const s of data.sites) for (const t of s.tags || []) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+  const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const list = el("div", { id: "site-list" }, data.sites.map(siteCard));
+  const none = el("p", { class: "none", hidden: true, text: "No site has that tag." });
+  const status = el("p", { class: "sr", role: "status", "aria-live": "polite" });
+  let current = "";
+  const setFilter = (tag) => {
+    current = current === tag ? "" : tag;
+    const run = () => {
+      let shown = 0;
+      for (const card of list.children) {
+        const on = !current || card.dataset.tags.split("|").includes(current);
+        card.hidden = !on;
+        if (on) shown++;
+      }
+      none.hidden = shown > 0;
+      for (const b of filter.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.tag === current));
+      status.textContent = current ? `${shown} sites tagged ${current}` : `All ${shown} sites`;
+    };
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (document.startViewTransition && !calm) document.startViewTransition(run); else run();
+  };
+  const filter = el("div", { class: "filter", role: "group", "aria-label": "Filter sites by tag" },
+    el("span", { class: "label", text: "Filter" }),
+    el("button", { class: "chip", type: "button", "data-tag": "", "aria-pressed": "true", text: "All", onclick: () => { if (current) setFilter(current); } }),
+    tags.map(([t, n]) => el("button", { class: "chip", type: "button", "data-tag": t, "aria-pressed": "false", text: `${t} ${n}`, onclick: () => setFilter(t) })),
+  );
+  app.append(
+    el("section", { id: "sites", "aria-labelledby": "sites-h" },
+      el("div", { class: "head" }, el("h2", { id: "sites-h", text: "Sites" }), el("p", { text: "Each one opens in a new tab. Screenshots were taken at 1440 by 900 and at phone width." })),
+      tags.length > 1 ? filter : null, status, list, none,
+    ),
+  );
+
+  // Tech
+  if (data.tech.length) {
+    const statusClass = { ready: "ready", partial: "partial", early: "early" };
+    app.append(
+      el("section", { id: "tech", "aria-labelledby": "tech-h" },
+        el("div", { class: "head" }, el("h2", { id: "tech-h", text: "New and trending tech" }), el("p", { text: "Platform features, libraries and tools worth knowing about right now, with where each one stands." })),
+        el("div", { class: "tech" }, data.tech.map((t) =>
+          el("article", {},
+            el("div", { class: "top" }, el("span", { class: "label kind", text: t.kind }), t.date ? el("span", { class: "label", text: t.date }) : null),
+            el("h3", {}, ext(t.url, t.name)),
+            el("span", { class: "status " + (statusClass[t.readiness] || "early"), text: t.status }),
+            el("p", { text: t.what }),
+            el("p", { class: "why" }, el("b", { text: "Why now: " }), t.why),
+            t.code ? el("pre", { tabindex: "0", "aria-label": `Example for ${t.name}` }, el("code", { text: t.code })) : null,
+            el("div", { class: "foot" },
+              t.try ? el("p", { class: "why" }, el("b", { text: "First step: " }), t.try) : null,
+              t.seenOn && t.seenOn.length ? el("div", {}, el("span", { class: "label", text: "Seen on " }), el("ul", { class: "chips", style: "margin-top:0.4rem" }, t.seenOn.map(siteChip))) : null,
+              el("div", { class: "links" }, ext(t.url, host(t.url)), (t.links || []).map((l) => ext(l.url, l.label))),
+            ),
+          ),
+        )),
+      ),
+    );
+  }
+
+  // Footer
+  const st = data.stats;
+  document.getElementById("footer").append(
+    el("p", { text: `Built ${data.dateLong} from ${st.sourcesRead} sources: ${st.sitesConsidered} candidate sites and ${st.techConsidered} tech items, narrowed to ${data.sites.length} sites and ${data.tech.length} tech picks.${st.sitesSeenBefore ? ` ${st.sitesSeenBefore} sites from earlier galleries were left out.` : ""}` }),
+    el("p", { text: "The stack under each site was read from the code the site ships to a browser. A CSS or platform feature listed there is present in that code. It may not drive what the screenshot shows." }),
+    st.sourcesFailed && st.sourcesFailed.length ? el("p", { text: "Sources that did not answer this run: " + st.sourcesFailed.join(", ") + "." }) : null,
+  );
+})();
+</script>
+</body>
+</html>

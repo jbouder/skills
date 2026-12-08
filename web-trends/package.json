@@ -1,0 +1,11 @@
+{
+  "name": "web-trends-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Screenshot and stack detection for the web-trends skill's gallery. The other scripts need only Node.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

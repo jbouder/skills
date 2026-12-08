@@ -25,6 +25,7 @@ Full instructions for each skill live in its `SKILL.md`. Summary:
 | `timesheet` | Drafts the week's timesheet: hours per day in buckets of project and type of work (`<Project> - Meetings`, `<Project> - Development`). Reads calendar meetings, Datapad (meetings, digest, daily recaps, projects; through a headless read-only run when its tools are not loaded in the session), GitHub (commits, PRs, reviews), Claude Code active time per repo from session transcripts (idle gaps removed), and Claude Code memory, then works out each item's project from folder, remote, attendee domain, Datapad project and memory. PR reviews count as Development, and config rules can give a project its own types (an Admin project with Recruiting and People Management, say). Fills each day to 8 hours, or more when the evidence shows a long day (an overtime threshold in the config), shows totals per project with a short summary of the work done on each, asks about anything ambiguous, and saves the week to `~/timesheets`. What it learns goes into a private `~/.claude/timesheet/config.json`, so no client names live in the skill. Never submits anything. | `/timesheet` · `/timesheet last week` · "fill out my timesheet" |
 | `tool-eval` | Evaluates a tool, app, library, or repo — the problem it solves, what it does and doesn't do, health/maturity, and how it compares to alternatives (including "do nothing"). Reports TL;DR and an Adopt/Trial/Hold/Skip verdict first. Accepts a name, GitHub URL, package name, or local repo path. | `/tool-eval owner/repo` · "evaluate this tool" · "what does X do and why do we need it" · "compare X vs Y" |
 | `web-app-audit` | Runs a full maturity audit of a web app repo across 21 dimensions — security boundaries, auth, headers, secrets, throttling, database protection, observability, scalability, testing, CI/CD, pinning and versioning, containers, accessibility, motion, UX, AI/LLM safety, project structure and large files, architecture, GitHub repo health, docs, and agent instructions. Scores each 0–4 (4 = guarded by an automated check), flags drift between closed issues/docs and the code, and writes a report with ranked findings and a one-PR-per-item backlog. Ships a read-only `inventory.sh` evidence sweep. | `/web-app-audit` · `/web-app-audit --quick` · `/web-app-audit --only security,ci` · "how production-ready is this repo?" |
+| `web-trends` | Finds what is new and trending on the web, in design and in technology, and builds an HTML gallery of it in `~/web-trends/`. Reads design galleries (Awwwards, Httpster, Hover States, Minimal Gallery, One Page Love and others) and tech sources (Baseline, browser vendor blogs, front-end newsletters, Hacker News, GitHub trending), then screenshots each picked site at desktop and phone width and detects how it is built: framework or site builder, motion and 3D libraries, modern CSS and platform features, fonts and palette. Each site gets notes on why it stands out, what layout or technique is worth stealing and how the effect is made. The page opens with the trends across the picks and closes with new web tech and where browser support stands, linked to the picked sites that use it. Takes an optional focus ("portfolios", "SaaS landing pages", "brutalist"). Remembers what it has shown in `~/.claude/web-trends/seen.json`, so each run is new. Ships the gather, capture and gallery-builder scripts, an editable source list, and a checker that rejects incomplete picks. | `/web-trends` · `/web-trends portfolios` · `/web-trends --tech-only` · "find me some trending websites" · "what's new in CSS" |
 
 ## Installing from this repo
 
@@ -34,14 +35,14 @@ Install a single skill with the [`skills`](https://docs.anthropic.com/en/docs/cl
 npx skills add ./new-project --agent claude-code -g
 ```
 
-`a11y-audit` also needs its scanner dependencies once, after install: `npm ci --prefix ~/.claude/skills/a11y-audit && (cd ~/.claude/skills/a11y-audit && npx playwright install chromium)`. The skill runs this itself on first use.
+`a11y-audit` also needs its scanner dependencies once, after install: `npm ci --prefix ~/.claude/skills/a11y-audit && (cd ~/.claude/skills/a11y-audit && npx playwright install chromium)`. The skill runs this itself on first use. `web-trends` needs Playwright the same way (`npm ci --prefix ~/.claude/skills/web-trends`), and also sets it up on first use.
 
 Or install all of them:
 
 ```bash
 for skill in a11y-audit backend-conventions frontend-conventions github-issue k8s-conventions \
              kit-ui new-nebari-app new-project pr-review question-deck \
-             start-dev talk-deck timesheet tool-eval web-app-audit; do
+             start-dev talk-deck timesheet tool-eval web-app-audit web-trends; do
   npx skills add "./$skill" --agent claude-code -g
 done
 ```
